@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] Native Text & Barcode Driver (Fast & Never Hangs)
+// printer.js - M860 [TSPL] Professional Layout (Proportional Bold Fonts + Borders)
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -78,7 +78,6 @@ window.ThermalPrinter = (() => {
     log('Disconnected manually.');
   }
 
-  // Safely send tiny chunks so M860 never hangs or throws GATT error
   async function sendBytes(bytes) {
     if (!characteristic) {
       throw new Error('প্রিন্টার কানেক্ট করা নেই। Printer Settings-এ গিয়ে Connect করো।');
@@ -88,7 +87,7 @@ window.ThermalPrinter = (() => {
     }
     isBusy = true;
     try {
-      const chunkSize = 100; // safe small packet for M860
+      const chunkSize = 100;
       for (let i = 0; i < bytes.length; i += chunkSize) {
         const chunk = bytes.slice(i, i + chunkSize);
         if (characteristic.properties.writeWithoutResponse) {
@@ -103,7 +102,6 @@ window.ThermalPrinter = (() => {
     }
   }
 
-  // Helper: sanitize quotes & wrap long addresses cleanly for TSPL
   function cleanText(str) {
     return String(str || '').replace(/"/g, "'").replace(/[\r\n]+/g, ' ').trim();
   }
@@ -124,24 +122,35 @@ window.ThermalPrinter = (() => {
     return lines;
   }
 
-  // Native TSPL Command Generator (exact style of your clearest print!)
+  // Format date like "27 Dec 2026"
+  function formatDatePretty(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return cleanText(dateStr);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  // Native TSPL Layout (Clean Borders, Proportional Bold Text, Centered Barcode)
   async function printOrderNative(order, settings) {
     const w = settings.width || 72;
     const h = settings.height || 72;
     const gap = settings.gap ?? 2;
     const speed = settings.speed || 3;
-    const density = settings.density || 8;
+    const density = settings.density || 10; // slightly darker for crisp bold look
     const dir = settings.direction ?? 1;
     const copies = settings.copies || 1;
 
     const parcelId = cleanText(order.parcelId || 'HG-000000').toUpperCase();
-    const custName = cleanText(order.name || 'Customer').slice(0, 26);
+    const custName = cleanText(order.name || 'Customer').slice(0, 22);
     const custPhone = cleanText(order.phone || '');
     const payStatus = cleanText(order.paymentStatus || 'COD').toUpperCase();
-    const codText = payStatus === 'PAID' ? 'PAID (Tk 0)' : `Tk ${cleanText(order.cod || '0')}`;
-    const addrLines = wrapText(order.address || '', 34).slice(0, 3);
+    const courier = cleanText(order.courier || 'PATHAO').toUpperCase();
+    const prettyDate = formatDatePretty(order.date);
+    const codText = payStatus === 'PAID' ? 'PAID' : `Tk ${cleanText(order.cod || '0')}`;
+    const addrLines = wrapText(order.address || '', 36).slice(0, 3);
     const note = cleanText(order.note || '');
 
+    // Outer frame: x=14..562 (width 548 dots), y=12..564 (height 552 dots)
     const lines = [
       `SIZE ${w} mm, ${h} mm`,
       `GAP ${gap} mm, 0 mm`,
@@ -151,42 +160,60 @@ window.ThermalPrinter = (() => {
       `REFERENCE 0,0`,
       `CLS`,
 
-      // Header: Brand & Date
-      `TEXT 20,18,"3",0,1,2,"HIDDEN GEAR"`,
-      `TEXT 395,28,"2",0,1,1,"${cleanText(order.date)}"`,
-      `TEXT 20,70,"2",0,1,1,"Dhanmondi, Dhaka  Hotline: 09658294281"`,
-      `TEXT 20,96,"2",0,1,1,"WhatsApp: 01626785726  [${cleanText(order.courier || 'PATHAO')}]"`,
-      `BAR 20,124,536,3`,
+      // Crisp outer border
+      `BOX 14,12,562,564,3`,
 
-      // Customer Details
-      `TEXT 20,136,"2",0,1,1,"SHIP TO:"`,
-      `TEXT 20,162,"3",0,1,2,"${custName}"`,
-      `TEXT 20,214,"3",0,1,2,"${custPhone}"`
+      // 1. Header: Bold proportional brand name (2,2 = no stretching!)
+      `TEXT 28,24,"3",0,2,2,"HIDDEN GEAR"`,
+      `TEXT 410,30,"2",0,1,1,"${prettyDate}"`,
+      `TEXT 410,56,"2",0,1,1,"[${courier}]"`,
+
+      // Shop contact line
+      `TEXT 28,84,"2",0,1,1,"Dhanmondi, Dhaka | Hotline: 09658-294281"`,
+      `TEXT 28,110,"2",0,1,1,"WhatsApp: 01626-785726"`,
+      `BAR 14,138,548,3`,
+
+      // 2. Customer Info (Font "3" at 1,1 or "4" at 1,1 for thick, clear letters)
+      `TEXT 28,150,"2",0,1,1,"SHIP TO:"`,
+      `TEXT 28,174,"4",0,1,1,"${custName}"`,
+      `TEXT 28,214,"4",0,1,1,"${custPhone}"`
     ];
 
-    // Address lines
-    let y = 268;
+    // Address lines (up to 3 clean lines)
+    let y = 260;
     for (const line of addrLines) {
-      lines.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
-      y += 28;
+      lines.push(`TEXT 28,${y},"2",0,1,1,"${line}"`);
+      y += 26;
     }
 
-    // Divider & COD Row
-    lines.push(`BAR 20,360,536,3`);
-    lines.push(`TEXT 20,374,"2",0,1,1,"${payStatus === 'EXCHANGE' ? 'EXCHANGE PARCEL' : 'CASH ON DELIVERY:'}"`);
-    lines.push(`TEXT 265,368,"3",0,1,2,"${codText}"`);
+    // 3. Payment / COD Highlight Row
+    lines.push(`BAR 14,344,548,3`);
+    const payLabel =
+      payStatus === 'EXCHANGE'
+        ? 'EXCHANGE PARCEL:'
+        : payStatus === 'PAID'
+        ? 'PAYMENT STATUS:'
+        : 'CASH ON DELIVERY:';
+    lines.push(`TEXT 28,364,"2",0,1,1,"${payLabel}"`);
+    lines.push(`TEXT 275,356,"4",0,1,1,"${codText}"`);
     if (note) {
-      lines.push(`TEXT 20,412,"1",0,1,1,"NOTE: ${note.slice(0, 42)}"`);
+      lines.push(`TEXT 28,398,"1",0,1,1,"NOTE: ${note.slice(0, 44)}"`);
     }
+    lines.push(`BAR 14,420,548,3`);
 
-    // Native Barcode + Parcel ID (100% sharp & scannable)
-    lines.push(`BARCODE 60,442,"128",82,1,0,3,3,"${parcelId}"`);
+    // 4. Native Barcode (human-readable disabled so we print a crisp bold ID below it)
+    lines.push(`BARCODE 70,434,"128",72,0,0,3,3,"${parcelId}"`);
+
+    // Centered bold Parcel ID below barcode
+    const idX = Math.max(40, Math.round(288 - (parcelId.length * 16) / 2));
+    lines.push(`TEXT ${idX},516,"3",0,1,1,"${parcelId}"`);
+
     lines.push(`PRINT ${copies},1`);
 
     const encoder = new TextEncoder();
     const payload = encoder.encode(lines.join('\r\n') + '\r\n');
 
-    log(`Sending native TSPL (${payload.length} bytes)...`);
+    log(`Sending styled TSPL (${payload.length} bytes)...`);
     await sendBytes(payload);
     log('Print sent successfully!');
   }
@@ -197,8 +224,10 @@ window.ThermalPrinter = (() => {
       `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
       `GAP ${settings.gap} mm, 0 mm\r\n` +
       `CLS\r\n` +
-      `TEXT 40,40,"3",0,1,2,"HIDDEN GEAR OK"\r\n` +
-      `BARCODE 60,120,"128",70,1,0,3,3,"HG-TEST-01"\r\n` +
+      `BOX 14,12,562,564,3\r\n` +
+      `TEXT 40,40,"3",0,2,2,"HIDDEN GEAR"\r\n` +
+      `BARCODE 70,150,"128",72,0,0,3,3,"HG-TEST-01"\r\n` +
+      `TEXT 190,235,"3",0,1,1,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
     await sendBytes(cmd);
