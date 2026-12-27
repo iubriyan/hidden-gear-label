@@ -32,6 +32,19 @@
       <div class="grid">
         <div class="card form-card">
           <h2>Order Details</h2>
+
+          <!-- SMART AUTO-FILL BOX -->
+          <div style="background:#f9fafb; border:1px dashed #9ca3af; border-radius:8px; padding:10px; margin-bottom:14px;">
+            <label for="smartPaste" style="display:block; font-size:12px; font-weight:700; color:#111827; margin-bottom:6px;">
+              Smart Auto-Fill (Paste &amp; Press Enter)
+            </label>
+            <textarea id="smartPaste" rows="4" style="width:100%; padding:8px; border:1px solid #d1d5db; border-radius:6px; font-size:12px;" placeholder="Name: Rahim Ahmed&#10;Mobile: 0188192070&#10;Address: Dhanmondi, Dhaka&#10;Tracking ID: HG-689206&#10;COD: 670&#10;Weight: 0.3"></textarea>
+            <div style="display:flex; gap:8px; margin-top:6px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSmartFill">Auto Fill</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnClearPaste">Clear</button>
+            </div>
+          </div>
+
           <form id="labelForm">
             <div class="row">
               <div class="field">
@@ -81,8 +94,8 @@
 
             <div class="row">
               <div class="field">
-                <label>Weight / Note</label>
-                <input type="text" id="orderNote" placeholder="e.g. 0.5kg / Fragile" />
+                <label>Weight (kg)</label>
+                <input type="text" id="orderNote" placeholder="e.g. 0.3" />
               </div>
               <div class="field">
                 <label>Order Date</label>
@@ -118,7 +131,7 @@
               </div>
 
               <div class="s-customer">
-                <div class="s-label-tiny">TO:</div>
+                <div class="s-label-tiny">SHIP TO:</div>
                 <div class="s-name" id="pName">Customer Name</div>
                 <div class="s-phone" id="pPhone">01XXXXXXXXX</div>
                 <div class="s-address" id="pAddress">Delivery address will appear here</div>
@@ -130,7 +143,7 @@
                   <div class="s-cod" id="pCod">৳0</div>
                 </div>
                 <div class="s-note-box">
-                  <span class="s-label-tiny">NOTE / WT</span>
+                  <span class="s-label-tiny">WEIGHT</span>
                   <div id="pNote">-</div>
                 </div>
               </div>
@@ -210,7 +223,7 @@
           </div>
           <div class="field">
             <label>Print Density (0–15)</label>
-            <input type="number" id="setDensity" value="8" min="0" max="15" />
+            <input type="number" id="setDensity" value="10" min="0" max="15" />
           </div>
           <div class="field">
             <label>Print Speed (1–5)</label>

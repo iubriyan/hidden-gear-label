@@ -1,4 +1,4 @@
-// label.js - Hidden Gear Label Studio Logic
+// label.js - Hidden Gear Label Studio Logic (with Smart Auto-Fill)
 const STORAGE_KEY = 'hg_saved_orders_v1';
 const SETTINGS_KEY = 'hg_printer_settings_v1';
 
@@ -6,7 +6,7 @@ const defaultSettings = {
   width: 72,
   height: 72,
   gap: 2,
-  density: 8,
+  density: 10,
   speed: 3,
   direction: 1,
   threshold: 150,
@@ -163,6 +163,41 @@ function switchTab(tabName) {
   });
 }
 
+// Smart Auto-Fill Parser (Name, Mobile, Address, Tracking ID, COD, Weight)
+function parseSmartText(raw) {
+  const text = (raw || '').trim();
+  if (!text) return;
+
+  const getField = (regex) => {
+    const m = text.match(regex);
+    return m ? m[1].trim() : '';
+  };
+
+  const name = getField(/(?:name|customer)\s*[:\-]\s*(.+)/i);
+  const phone = getField(/(?:mobile|phone|number|call|cell)\s*[:\-]\s*([0-9+\-\s]{7,20})/i);
+  const address = getField(/(?:address|location|addr)\s*[:\-]\s*(.+)/i);
+  const tracking = getField(/(?:tracking\s*id|parcel\s*id|consignment\s*id|invoice|id)\s*[:\-]\s*([A-Za-z0-9\-]+)/i);
+  const cod = getField(/(?:cod|amount|price|tk|total)\s*[:\-]\s*([0-9,]+)/i);
+  const weight = getField(/(?:weight|wt)\s*[:\-]\s*([0-9.]+)/i);
+
+  if (name) $('custName').value = name;
+  if (phone) $('custPhone').value = phone.replace(/\s+/g, '');
+  if (address) $('custAddress').value = address;
+  if (tracking) $('parcelId').value = tracking.toUpperCase();
+  if (cod) {
+    $('codAmount').value = cod.replace(/,/g, '');
+    $('paymentStatus').value = 'COD';
+  }
+  if (weight) $('orderNote').value = weight;
+
+  if (/paid/i.test(text) && !cod) {
+    $('paymentStatus').value = 'PAID';
+    $('codAmount').value = '0';
+  }
+
+  updatePreview();
+}
+
 // Event Listeners
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -170,6 +205,21 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 
 ['custName', 'custPhone', 'custAddress', 'parcelId', 'courierName', 'codAmount', 'paymentStatus', 'orderNote', 'orderDate']
   .forEach((id) => $(id).addEventListener('input', updatePreview));
+
+$('btnSmartFill')?.addEventListener('click', () => {
+  parseSmartText($('smartPaste').value);
+});
+
+$('btnClearPaste')?.addEventListener('click', () => {
+  $('smartPaste').value = '';
+});
+
+$('smartPaste')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    parseSmartText($('smartPaste').value);
+  }
+});
 
 $('btnSaveOnly').addEventListener('click', () => {
   if (saveCurrentOrder()) alert('Customer order saved!');
@@ -194,6 +244,7 @@ $('btnBtPrint').addEventListener('click', async () => {
 
 $('btnNewOrder').addEventListener('click', () => {
   $('labelForm').reset();
+  if ($('smartPaste')) $('smartPaste').value = '';
   $('orderDate').value = new Date().toISOString().slice(0, 10);
   $('parcelId').value = 'HG-' + String(Date.now()).slice(-6);
   updatePreview();
