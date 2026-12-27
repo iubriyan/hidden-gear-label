@@ -1,4 +1,4 @@
-// label.js - Hidden Gear Label Studio Logic (with Fixed Smart Auto-Fill)
+// label.js - Hidden Gear Label Studio Logic (1:1 Live Preview + Smart Auto-Fill)
 const STORAGE_KEY = 'hg_saved_orders_v1';
 const SETTINGS_KEY = 'hg_printer_settings_v1';
 
@@ -40,32 +40,62 @@ function applySettingsToForm() {
   $('setCopies').value = s.copies;
 }
 
+function formatDatePretty(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatTimeNow() {
+  return new Date().toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+}
+
 function updatePreview() {
   const name = $('custName').value.trim() || 'Customer Name';
   const phone = $('custPhone').value.trim() || '01XXXXXXXXX';
   const addr = $('custAddress').value.trim() || 'Delivery address will appear here';
   const parcelId = ($('parcelId').value.trim() || 'HG-000000').toUpperCase();
-  const courier = $('courierName').value;
+  const courier = $('courierName').value.toUpperCase();
   const cod = $('codAmount').value || '0';
-  const payStatus = $('paymentStatus').value;
-  const note = $('orderNote').value.trim() || '-';
+  const payStatus = $('paymentStatus').value.toUpperCase();
+  const rawNote = $('orderNote').value.trim();
   const dateVal = $('orderDate').value || new Date().toISOString().slice(0, 10);
 
-  $('pName').textContent = name;
+  $('pDate').textContent = formatDatePretty(dateVal);
+  $('pTime').textContent = formatTimeNow();
+  $('pName').textContent = name.slice(0, 17);
   $('pPhone').textContent = phone;
   $('pAddress').textContent = addr;
   $('pParcelId').textContent = parcelId;
-  $('pCourier').textContent = courier;
-  $('pDate').textContent = dateVal;
-  $('pPayBadge').textContent = payStatus;
-  $('pCod').textContent = payStatus === 'PAID' ? 'PAID (৳0)' : `৳${cod}`;
-  $('pNote').textContent = note;
+
+  const weightLabel = rawNote
+    ? /^[0-9.]+$/.test(rawNote)
+      ? `WEIGHT: ${rawNote} Kg`
+      : `WEIGHT: ${rawNote.slice(0, 18)}`
+    : '';
+  $('pWeight').textContent = weightLabel;
+
+  const payLabel =
+    payStatus === 'EXCHANGE'
+      ? 'EXCHANGE PARCEL'
+      : payStatus === 'PAID'
+      ? 'PAYMENT STATUS:'
+      : 'CASH ON DELIVERY:';
+  $('pPayLabel').textContent = payLabel;
+  $('pCourierLine').textContent = `COURIER: ${courier}`;
+  $('pCod').textContent = payStatus === 'PAID' ? 'PAID' : `Tk ${cod}`;
 
   JsBarcode('#barcodeSvg', parcelId, {
     format: 'CODE128',
     displayValue: false,
-    height: 40,
-    width: 2,
+    height: 38,
+    width: parcelId.length >= 11 ? 1.7 : 2.2,
     margin: 0
   });
 }
@@ -117,7 +147,7 @@ function renderOrders(filter = '') {
       <td><strong>${o.parcelId}</strong></td>
       <td>${o.name}</td>
       <td>${o.phone}</td>
-      <td>${o.paymentStatus === 'PAID' ? 'PAID' : '৳' + o.cod} (${o.paymentStatus})</td>
+      <td>${o.paymentStatus === 'PAID' ? 'PAID' : 'Tk ' + o.cod} (${o.paymentStatus})</td>
       <td>
         <button class="btn btn-sm btn-primary" onclick="loadOrder(${o.id})">Reprint</button>
         <button class="btn btn-sm btn-secondary" onclick="loadOrder(${o.id}, true)">Exchange</button>
@@ -138,7 +168,7 @@ window.loadOrder = (id, isExchange = false) => {
   $('courierName').value = o.courier;
   $('codAmount').value = isExchange ? '0' : o.cod;
   $('paymentStatus').value = isExchange ? 'EXCHANGE' : o.paymentStatus;
-  $('orderNote').value = isExchange ? 'EXCHANGE PARCEL' : o.note;
+  $('orderNote').value = isExchange ? 'EXCHANGE' : o.note;
   $('orderDate').value = new Date().toISOString().slice(0, 10);
   updatePreview();
   switchTab('create');
@@ -214,7 +244,7 @@ $('btnClearPaste')?.addEventListener('click', () => {
   $('smartPaste').value = '';
 });
 
-// Auto-fill automatically when pasting text; Enter works normally for new lines!
+// Auto-fill automatically on paste; Enter works normally for new lines
 $('smartPaste')?.addEventListener('paste', () => {
   setTimeout(() => parseSmartText($('smartPaste').value), 50);
 });
@@ -301,6 +331,11 @@ $('btnSaveSettings').addEventListener('click', () => {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   alert('Printer settings saved!');
 });
+
+// Keep live time ticking in preview
+setInterval(() => {
+  if ($('pTime')) $('pTime').textContent = formatTimeNow();
+}, 1000);
 
 // Init
 $('orderDate').value = new Date().toISOString().slice(0, 10);

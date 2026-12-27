@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] No Icons + Exact 28-dot Centered Parcel ID + Auto-Reconnect
+// printer.js - M860 [TSPL] Clean Layout + Exact 26-dot Centered Parcel ID + Auto-Reconnect
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -193,7 +193,7 @@ window.ThermalPrinter = (() => {
     let weightLabel = '';
     if (rawNote) {
       weightLabel = /^[0-9.]+$/.test(rawNote)
-        ? `WEIGHT: ${rawNote} kg`
+        ? `WEIGHT: ${rawNote} Kg`
         : `WEIGHT: ${rawNote.slice(0, 18)}`;
     }
 
@@ -208,7 +208,7 @@ window.ThermalPrinter = (() => {
       `REFERENCE 0,0`,
       `CLS`,
 
-      // 1. HEADER (clean, no icons)
+      // 1. HEADER
       `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"`,
       `TEXT 410,18,"2",0,1,1,"${prettyDate}"`,
       `TEXT 410,44,"2",0,1,1,"${liveTime}"`,
@@ -216,7 +216,7 @@ window.ThermalPrinter = (() => {
       `TEXT 20,104,"2",0,1,1,"Call: 09658-294281  |  WhatsApp: 01626-785726"`,
       `TEXT 20,126,"2",0,1,1,"${DASH_LINE}"`,
 
-      // 2. CUSTOMER INFO + WEIGHT on the top-right
+      // 2. CUSTOMER INFO + WEIGHT on top-right
       `TEXT 20,152,"2",0,1,1,"SHIP TO:"`
     ];
 
@@ -252,14 +252,14 @@ window.ThermalPrinter = (() => {
     lines.push(`TEXT ${codX},392,"3",0,2,2,"${codText}"`);
     lines.push(`TEXT 20,446,"2",0,1,1,"${DASH_LINE}"`);
 
-    // 4. CENTERED BARCODE + EXACT CENTERED PARCEL ID (28 dots/char at 2x2!)
+    // 4. CENTERED BARCODE + EXACT CENTERED PARCEL ID (26 dots/char at 2x2)
     const narrow = parcelId.length >= 11 ? 2 : 3;
     const approxBarcodeWidth = (parcelId.length * 11 + 35) * narrow;
     const barcodeX = Math.max(20, Math.round((576 - approxBarcodeWidth) / 2));
     lines.push(`BARCODE ${barcodeX},464,"128",58,0,0,${narrow},${narrow},"${parcelId}"`);
 
     const idScale = parcelId.length <= 18 ? 2 : 1;
-    const idCharW = idScale === 2 ? 28 : 14;
+    const idCharW = idScale === 2 ? 26 : 13;
     const idX = Math.max(16, Math.round((576 - parcelId.length * idCharW) / 2));
     lines.push(`TEXT ${idX},528,"3",0,${idScale},${idScale},"${parcelId}"`);
 
@@ -287,11 +287,11 @@ window.ThermalPrinter = (() => {
       `TEXT 20,104,"2",0,1,1,"Call: 09658-294281  |  WhatsApp: 01626-785726"\r\n` +
       `TEXT 20,126,"2",0,1,1,"--------------------------------------------"\r\n` +
       `TEXT 20,152,"2",0,1,1,"SHIP TO:"\r\n` +
-      `TEXT 390,152,"2",0,1,1,"WEIGHT: 0.3 kg"\r\n` +
+      `TEXT 390,152,"2",0,1,1,"WEIGHT: 0.3 Kg"\r\n` +
       `TEXT 20,180,"3",0,2,2,"Rahim Ahmed"\r\n` +
       `TEXT 20,234,"3",0,2,2,"0188192070"\r\n` +
       `BARCODE 113,340,"128",58,0,0,3,3,"HG-TEST-01"\r\n` +
-      `TEXT 148,408,"3",0,2,2,"HG-TEST-01"\r\n` +
+      `TEXT 158,408,"3",0,2,2,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
     await sendBytes(cmd);
