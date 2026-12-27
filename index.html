@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hidden Gear - Label Studio</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Barcode & Export Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>Hidden Gear</h1>
+      <p>Courier Label Studio (M860 TSPL Ready)</p>
+    </div>
+    <div class="bt-badge" id="btStatus">Disconnected</div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="create">Create Label</button>
+    <button class="tab-btn" data-tab="customers">Customers (<span id="savedCount">0</span>)</button>
+    <button class="tab-btn" data-tab="printer">Printer Settings</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: CREATE LABEL -->
+    <section id="tab-create" class="tab-content active">
+      <div class="grid">
+        <div class="card form-card">
+          <h2>Order Details</h2>
+          <form id="labelForm">
+            <div class="row">
+              <div class="field">
+                <label>Customer Name *</label>
+                <input type="text" id="custName" required placeholder="e.g. Rahim Ahmed" />
+              </div>
+              <div class="field">
+                <label>Mobile Number *</label>
+                <input type="tel" id="custPhone" required placeholder="e.g. 017XXXXXXXX" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Full Delivery Address *</label>
+              <textarea id="custAddress" rows="2" required placeholder="House, Road, Area, Thana, District"></textarea>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label>Parcel ID / Invoice *</label>
+                <input type="text" id="parcelId" required placeholder="e.g. HG-261201" />
+              </div>
+              <div class="field">
+                <label>Courier</label>
+                <select id="courierName">
+                  <option value="PATHAO">Pathao</option>
+                  <option value="STEADFAST">Steadfast</option>
+                  <option value="REDX">RedX</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label>COD Amount (BDT)</label>
+                <input type="number" id="codAmount" value="0" min="0" />
+              </div>
+              <div class="field">
+                <label>Payment Status</label>
+                <select id="paymentStatus">
+                  <option value="COD">COD (Cash on Delivery)</option>
+                  <option value="PAID">PAID</option>
+                  <option value="EXCHANGE">EXCHANGE</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label>Weight / Note</label>
+                <input type="text" id="orderNote" placeholder="e.g. 0.5kg / Fragile" />
+              </div>
+              <div class="field">
+                <label>Order Date</label>
+                <input type="date" id="orderDate" />
+              </div>
+            </div>
+
+            <div class="actions-grid">
+              <button type="button" class="btn btn-primary" id="btnSaveAndPrint">Save & BT Print</button>
+              <button type="button" class="btn btn-secondary" id="btnSaveOnly">Save Customer</button>
+              <button type="button" class="btn btn-outline" id="btnNewOrder">New Order</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- LIVE LABEL PREVIEW (72mm x 72mm) -->
+        <div class="card preview-card">
+          <h2>Label Preview (72×72 mm)</h2>
+          <div class="preview-wrapper">
+            <div id="labelPreview" class="sticker">
+              <div class="s-header">
+                <div class="s-brand">Hidden Gear</div>
+                <div class="s-contact">
+                  Hotline: 09658294281<br />
+                  WA: 01626785726
+                </div>
+              </div>
+
+              <div class="s-meta">
+                <span id="pCourier">PATHAO</span>
+                <span id="pDate">27-12-2026</span>
+                <span id="pPayBadge" class="s-badge">COD</span>
+              </div>
+
+              <div class="s-customer">
+                <div class="s-label-tiny">TO:</div>
+                <div class="s-name" id="pName">Customer Name</div>
+                <div class="s-phone" id="pPhone">01XXXXXXXXX</div>
+                <div class="s-address" id="pAddress">Delivery address will appear here</div>
+              </div>
+
+              <div class="s-cod-row">
+                <div>
+                  <span class="s-label-tiny">COD AMOUNT</span>
+                  <div class="s-cod" id="pCod">৳0</div>
+                </div>
+                <div class="s-note-box">
+                  <span class="s-label-tiny">NOTE / WT</span>
+                  <div id="pNote">-</div>
+                </div>
+              </div>
+
+              <div class="s-parcel-box">
+                <span class="s-label-tiny">PARCEL ID</span>
+                <div class="s-parcel-id" id="pParcelId">HG-000000</div>
+              </div>
+
+              <div class="s-barcode-wrap">
+                <svg id="barcodeSvg"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="export-buttons">
+            <button class="btn btn-primary" id="btnBtPrint">Print via Bluetooth (M860)</button>
+            <button class="btn btn-secondary" id="btnSystemPrint">Browser / Normal Print</button>
+            <button class="btn btn-outline" id="btnDownloadImg">Download HD PNG</button>
+            <button class="btn btn-outline" id="btnDownloadPdf">Download PDF (72×72)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SAVED CUSTOMERS -->
+    <section id="tab-customers" class="tab-content">
+      <div class="card">
+        <div class="list-header">
+          <h2>Saved Orders & Customers</h2>
+          <input type="text" id="searchInput" placeholder="Search by name, phone, or parcel ID..." />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Parcel ID</th>
+                <th>Customer</th>
+                <th>Phone</th>
+                <th>COD / Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customerList"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PRINTER SETTINGS -->
+    <section id="tab-printer" class="tab-content">
+      <div class="card settings-card">
+        <h2>M860 [TSPL] Bluetooth Printer Settings</h2>
+        <p class="muted">
+          Use Chrome or Edge (Android / Desktop) over HTTPS (GitHub Pages) for direct Web Bluetooth printing.
+        </p>
+
+        <div class="bt-controls">
+          <button class="btn btn-primary" id="btnConnectBt">Connect M860-A905</button>
+          <button class="btn btn-outline" id="btnDisconnectBt">Disconnect</button>
+          <button class="btn btn-secondary" id="btnTestPrint">Test Label Feed</button>
+        </div>
+
+        <div class="row settings-grid">
+          <div class="field">
+            <label>Label Width (mm)</label>
+            <input type="number" id="setWidth" value="72" min="40" max="80" />
+          </div>
+          <div class="field">
+            <label>Label Height (mm)</label>
+            <input type="number" id="setHeight" value="72" min="40" max="120" />
+          </div>
+          <div class="field">
+            <label>Gap Between Labels (mm)</label>
+            <input type="number" id="setGap" value="2" min="0" max="10" />
+          </div>
+          <div class="field">
+            <label>Print Density (0–15)</label>
+            <input type="number" id="setDensity" value="8" min="0" max="15" />
+          </div>
+          <div class="field">
+            <label>Print Speed (1–5)</label>
+            <input type="number" id="setSpeed" value="3" min="1" max="5" />
+          </div>
+          <div class="field">
+            <label>Rotation (0 / 180)</label>
+            <select id="setDirection">
+              <option value="1">Normal (0°)</option>
+              <option value="0">Flipped (180°)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Threshold (Sharpness 80–200)</label>
+            <input type="number" id="setThreshold" value="150" min="80" max="200" />
+          </div>
+          <div class="field">
+            <label>Copies</label>
+            <input type="number" id="setCopies" value="1" min="1" max="10" />
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="btnSaveSettings">Save Printer Settings</button>
+        <div id="printerLog" class="log-box">Ready. Click "Connect M860-A905" to pair.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="printer.js"></script>
+  <script src="label.js"></script>
+</body>
+</html>

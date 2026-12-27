@@ -1,0 +1,400 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background: #f3f4f6;
+  color: #111827;
+  padding-bottom: 40px;
+}
+
+.app-header {
+  background: #111827;
+  color: #fff;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.app-header h1 {
+  font-size: 20px;
+  letter-spacing: 0.5px;
+}
+
+.app-header p {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.bt-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #374151;
+  color: #fca5a5;
+}
+
+.bt-badge.connected {
+  background: #065f46;
+  color: #a7f3d0;
+}
+
+.tabs {
+  display: flex;
+  background: #fff;
+  border-bottom: 1px solid #e5e7eb;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b7280;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+
+.tab-btn.active {
+  color: #111827;
+  border-bottom-color: #111827;
+}
+
+.container {
+  max-width: 1120px;
+  margin: 18px auto;
+  padding: 0 14px;
+}
+
+.tab-content {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 18px;
+}
+
+@media (max-width: 860px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.card h2 {
+  font-size: 16px;
+  margin-bottom: 14px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.settings-grid {
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 520px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  margin-bottom: 12px;
+}
+
+.field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #374151;
+}
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.actions-grid,
+.export-buttons,
+.bt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.btn {
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn-primary {
+  background: #111827;
+  color: #fff;
+}
+
+.btn-secondary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.btn-outline {
+  background: #fff;
+  border-color: #d1d5db;
+  color: #111827;
+}
+
+.btn-sm {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+/* ============ STICKER DESIGN (72mm x 72mm) ============ */
+.preview-wrapper {
+  display: flex;
+  justify-content: center;
+  background: #e5e7eb;
+  padding: 14px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.sticker {
+  width: 72mm;
+  height: 72mm;
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+  padding: 2mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.s-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #000;
+  padding-bottom: 1.5mm;
+}
+
+.s-brand {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+
+.s-contact {
+  font-size: 8px;
+  font-weight: 700;
+  text-align: right;
+  line-height: 1.25;
+}
+
+.s-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  border-bottom: 1.5px solid #000;
+  padding: 1mm 0;
+}
+
+.s-badge {
+  background: #000;
+  color: #fff;
+  padding: 0.5mm 2mm;
+  border-radius: 2px;
+  font-size: 9px;
+}
+
+.s-customer {
+  border-bottom: 1.5px solid #000;
+  padding: 1.2mm 0;
+  flex: 1;
+}
+
+.s-label-tiny {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  display: block;
+}
+
+.s-name {
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.s-phone {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  margin-top: 0.5mm;
+}
+
+.s-address {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-top: 0.8mm;
+  word-break: break-word;
+}
+
+.s-cod-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #000;
+  padding: 1mm 0;
+}
+
+.s-cod {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.s-note-box {
+  text-align: right;
+  max-width: 34mm;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.s-parcel-box {
+  text-align: center;
+  padding-top: 0.8mm;
+}
+
+.s-parcel-id {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+}
+
+.s-barcode-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin-top: 0.5mm;
+}
+
+#barcodeSvg {
+  width: 100%;
+  max-height: 13mm;
+}
+
+/* Table & Log */
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+#searchInput {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  width: 260px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th, td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+.log-box {
+  margin-top: 14px;
+  background: #111827;
+  color: #10b981;
+  font-family: monospace;
+  font-size: 12px;
+  padding: 10px;
+  border-radius: 6px;
+  min-height: 44px;
+}
+
+.muted {
+  font-size: 13px;
+  color: #6b7280;
+  margin-bottom: 12px;
+}
+
+/* Direct Browser Print Rules */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #labelPreview,
+  #labelPreview * {
+    visibility: visible;
+  }
+  #labelPreview {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 72mm;
+    height: 72mm;
+    border: none;
+  }
+  @page {
+    size: 72mm 72mm;
+    margin: 0;
+  }
+}
