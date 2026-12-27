@@ -376,25 +376,43 @@ th, td {
   margin-bottom: 12px;
 }
 
-/* Direct Browser Print Rules */
+/* Direct Browser Print Rules - Exactly 1 Page (72mm x 72mm) */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #labelPreview,
-  #labelPreview * {
-    visibility: visible;
-  }
-  #labelPreview {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 72mm;
-    height: 72mm;
-    border: none;
-  }
   @page {
     size: 72mm 72mm;
     margin: 0;
+  }
+  html, body {
+    width: 72mm;
+    height: 72mm;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #fff !important;
+  }
+  .app-header,
+  .tabs,
+  .form-card,
+  .export-buttons,
+  .preview-card h2,
+  #tab-customers,
+  #tab-printer {
+    display: none !important;
+  }
+  .container, .tab-content.active, .grid, .preview-card, .preview-wrapper {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #fff !important;
+    width: 72mm !important;
+    height: 72mm !important;
+  }
+  #labelPreview {
+    width: 72mm !important;
+    height: 72mm !important;
+    border: 1.5px solid #000 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 }

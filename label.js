@@ -178,8 +178,7 @@ $('btnSaveOnly').addEventListener('click', () => {
 $('btnSaveAndPrint').addEventListener('click', async () => {
   if (!saveCurrentOrder()) return;
   try {
-    const canvas = await captureLabelCanvas();
-    await ThermalPrinter.printCanvas(canvas, getSettings());
+    await ThermalPrinter.printOrderNative(getFormOrder(), getSettings());
   } catch (err) {
     alert(err.message);
   }
@@ -187,8 +186,7 @@ $('btnSaveAndPrint').addEventListener('click', async () => {
 
 $('btnBtPrint').addEventListener('click', async () => {
   try {
-    const canvas = await captureLabelCanvas();
-    await ThermalPrinter.printCanvas(canvas, getSettings());
+    await ThermalPrinter.printOrderNative(getFormOrder(), getSettings());
   } catch (err) {
     alert(err.message);
   }

@@ -1,7 +1,8 @@
-// printer.js - M860 [TSPL] Web Bluetooth Driver
+// printer.js - M860 [TSPL] Native Text & Barcode Driver (Fast & Never Hangs)
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
+  let isBusy = false;
 
   const SERVICE_UUIDS = [
     '000018f0-0000-1000-8000-00805f9b34fb',
@@ -30,9 +31,9 @@ window.ThermalPrinter = (() => {
 
   async function connect() {
     if (!navigator.bluetooth) {
-      throw new Error('Web Bluetooth is not supported in this browser. Use Chrome or Edge.');
+      throw new Error('Web Bluetooth সাপোর্ট করে না। Chrome বা Edge ব্যবহার করো।');
     }
-    log('Searching for M860 Bluetooth printer...');
+    log('Searching for M860 printer...');
     device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: SERVICE_UUIDS
@@ -40,6 +41,7 @@ window.ThermalPrinter = (() => {
 
     device.addEventListener('gattserverdisconnected', () => {
       characteristic = null;
+      isBusy = false;
       updateStatus(false);
       log('Printer disconnected.');
     });
@@ -59,7 +61,7 @@ window.ThermalPrinter = (() => {
     }
 
     if (!characteristic) {
-      throw new Error('No writable Bluetooth characteristic found on this printer.');
+      throw new Error('Writable Bluetooth characteristic পাওয়া যায়নি।');
     }
 
     updateStatus(true);
@@ -71,79 +73,122 @@ window.ThermalPrinter = (() => {
       device.gatt.disconnect();
     }
     characteristic = null;
+    isBusy = false;
     updateStatus(false);
     log('Disconnected manually.');
   }
 
+  // Safely send tiny chunks so M860 never hangs or throws GATT error
   async function sendBytes(bytes) {
     if (!characteristic) {
-      throw new Error('Printer not connected. Go to Printer Settings and connect M860-A905.');
+      throw new Error('প্রিন্টার কানেক্ট করা নেই। Printer Settings-এ গিয়ে Connect করো।');
     }
-    const chunkSize = 180; // safe MTU size for local China BT printers
-    for (let i = 0; i < bytes.length; i += chunkSize) {
-      const chunk = bytes.slice(i, i + chunkSize);
-      if (characteristic.properties.writeWithoutResponse) {
-        await characteristic.writeValueWithoutResponse(chunk);
-      } else {
-        await characteristic.writeValue(chunk);
+    if (isBusy) {
+      throw new Error('আগের প্রিন্ট এখনো চলছে, ২ সেকেন্ড অপেক্ষা করো।');
+    }
+    isBusy = true;
+    try {
+      const chunkSize = 100; // safe small packet for M860
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const chunk = bytes.slice(i, i + chunkSize);
+        if (characteristic.properties.writeWithoutResponse) {
+          await characteristic.writeValueWithoutResponse(chunk);
+        } else {
+          await characteristic.writeValue(chunk);
+        }
+        await new Promise((r) => setTimeout(r, 25));
       }
-      await new Promise((r) => setTimeout(r, 12));
+    } finally {
+      isBusy = false;
     }
   }
 
-  function canvasToTsplBitmap(canvas, settings) {
-    // 203 DPI => 8 dots per mm (72mm = 576 dots)
-    const widthDots = Math.floor((settings.width * 8) / 8) * 8;
-    const heightDots = Math.round(settings.height * 8);
+  // Helper: sanitize quotes & wrap long addresses cleanly for TSPL
+  function cleanText(str) {
+    return String(str || '').replace(/"/g, "'").replace(/[\r\n]+/g, ' ').trim();
+  }
 
-    const off = document.createElement('canvas');
-    off.width = widthDots;
-    off.height = heightDots;
-    const ctx = off.getContext('2d');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, widthDots, heightDots);
-    ctx.drawImage(canvas, 0, 0, widthDots, heightDots);
-
-    const imgData = ctx.getImageData(0, 0, widthDots, heightDots).data;
-    const bytesPerRow = widthDots / 8;
-    const bitmap = new Uint8Array(bytesPerRow * heightDots);
-    const threshold = Number(settings.threshold || 150);
-
-    for (let y = 0; y < heightDots; y++) {
-      for (let x = 0; x < widthDots; x++) {
-        const idx = (y * widthDots + x) * 4;
-        const gray = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-        // TSPL BITMAP: 0 = black dot, 1 = white dot
-        if (gray >= threshold) {
-          bitmap[y * bytesPerRow + (x >> 3)] |= 0x80 >> (x & 7);
-        }
+  function wrapText(text, maxChars) {
+    const words = cleanText(text).split(' ');
+    const lines = [];
+    let current = '';
+    for (const w of words) {
+      if ((current + ' ' + w).trim().length <= maxChars) {
+        current = (current + ' ' + w).trim();
+      } else {
+        if (current) lines.push(current);
+        current = w;
       }
     }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  // Native TSPL Command Generator (exact style of your clearest print!)
+  async function printOrderNative(order, settings) {
+    const w = settings.width || 72;
+    const h = settings.height || 72;
+    const gap = settings.gap ?? 2;
+    const speed = settings.speed || 3;
+    const density = settings.density || 8;
+    const dir = settings.direction ?? 1;
+    const copies = settings.copies || 1;
+
+    const parcelId = cleanText(order.parcelId || 'HG-000000').toUpperCase();
+    const custName = cleanText(order.name || 'Customer').slice(0, 26);
+    const custPhone = cleanText(order.phone || '');
+    const payStatus = cleanText(order.paymentStatus || 'COD').toUpperCase();
+    const codText = payStatus === 'PAID' ? 'PAID (Tk 0)' : `Tk ${cleanText(order.cod || '0')}`;
+    const addrLines = wrapText(order.address || '', 34).slice(0, 3);
+    const note = cleanText(order.note || '');
+
+    const lines = [
+      `SIZE ${w} mm, ${h} mm`,
+      `GAP ${gap} mm, 0 mm`,
+      `SPEED ${speed}`,
+      `DENSITY ${density}`,
+      `DIRECTION ${dir}`,
+      `REFERENCE 0,0`,
+      `CLS`,
+
+      // Header: Brand & Date
+      `TEXT 20,18,"3",0,1,2,"HIDDEN GEAR"`,
+      `TEXT 395,28,"2",0,1,1,"${cleanText(order.date)}"`,
+      `TEXT 20,70,"2",0,1,1,"Dhanmondi, Dhaka  Hotline: 09658294281"`,
+      `TEXT 20,96,"2",0,1,1,"WhatsApp: 01626785726  [${cleanText(order.courier || 'PATHAO')}]"`,
+      `BAR 20,124,536,3`,
+
+      // Customer Details
+      `TEXT 20,136,"2",0,1,1,"SHIP TO:"`,
+      `TEXT 20,162,"3",0,1,2,"${custName}"`,
+      `TEXT 20,214,"3",0,1,2,"${custPhone}"`
+    ];
+
+    // Address lines
+    let y = 268;
+    for (const line of addrLines) {
+      lines.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
+      y += 28;
+    }
+
+    // Divider & COD Row
+    lines.push(`BAR 20,360,536,3`);
+    lines.push(`TEXT 20,374,"2",0,1,1,"${payStatus === 'EXCHANGE' ? 'EXCHANGE PARCEL' : 'CASH ON DELIVERY:'}"`);
+    lines.push(`TEXT 265,368,"3",0,1,2,"${codText}"`);
+    if (note) {
+      lines.push(`TEXT 20,412,"1",0,1,1,"NOTE: ${note.slice(0, 42)}"`);
+    }
+
+    // Native Barcode + Parcel ID (100% sharp & scannable)
+    lines.push(`BARCODE 60,442,"128",82,1,0,3,3,"${parcelId}"`);
+    lines.push(`PRINT ${copies},1`);
 
     const encoder = new TextEncoder();
-    const header = encoder.encode(
-      `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
-      `GAP ${settings.gap} mm, 0 mm\r\n` +
-      `SPEED ${settings.speed}\r\n` +
-      `DENSITY ${settings.density}\r\n` +
-      `DIRECTION ${settings.direction}\r\n` +
-      `CLS\r\n` +
-      `BITMAP 0,0,${bytesPerRow},${heightDots},0,`
-    );
-    const footer = encoder.encode(`\r\nPRINT ${settings.copies},1\r\n`);
+    const payload = encoder.encode(lines.join('\r\n') + '\r\n');
 
-    const combined = new Uint8Array(header.length + bitmap.length + footer.length);
-    combined.set(header, 0);
-    combined.set(bitmap, header.length);
-    combined.set(footer, header.length + bitmap.length);
-    return combined;
-  }
-
-  async function printCanvas(canvas, settings) {
-    log('Sending label to M860...');
-    const payload = canvasToTsplBitmap(canvas, settings);
+    log(`Sending native TSPL (${payload.length} bytes)...`);
     await sendBytes(payload);
-    log('Print command sent successfully.');
+    log('Print sent successfully!');
   }
 
   async function printTest(settings) {
@@ -152,12 +197,13 @@ window.ThermalPrinter = (() => {
       `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
       `GAP ${settings.gap} mm, 0 mm\r\n` +
       `CLS\r\n` +
-      `TEXT 40,40,"3",0,1,1,"Hidden Gear Test OK"\r\n` +
+      `TEXT 40,40,"3",0,1,2,"HIDDEN GEAR OK"\r\n` +
+      `BARCODE 60,120,"128",70,1,0,3,3,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
     await sendBytes(cmd);
     log('Test print sent.');
   }
 
-  return { connect, disconnect, printCanvas, printTest };
+  return { connect, disconnect, printOrderNative, printTest };
 })();
