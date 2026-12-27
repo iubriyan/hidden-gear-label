@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] Clean Proportional Layout + Real-Time + Centered Barcode
+// printer.js - M860 [TSPL] Clean Proportional Layout + Real-Time + Big Centered Parcel ID
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -61,7 +61,7 @@ window.ThermalPrinter = (() => {
     }
 
     if (!characteristic) {
-      throw new Error('Writable Bluetooth characteristic পাওয়া যায়নি।');
+      throw new Error('Writable Bluetooth characteristic পাওয়া যায়নি।');
     }
 
     updateStatus(true);
@@ -80,7 +80,7 @@ window.ThermalPrinter = (() => {
 
   async function sendBytes(bytes) {
     if (!characteristic) {
-      throw new Error('প্রিন্টার কানেক্ট করা নেই। Printer Settings-এ গিয়ে Connect করো।');
+      throw new Error('প্রিন্টার কানেক্ট করা নেই। Printer Settings-এ গিয়ে Connect করো।');
     }
     if (isBusy) {
       throw new Error('আগের প্রিন্ট এখনো চলছে, ২ সেকেন্ড অপেক্ষা করো।');
@@ -214,16 +214,17 @@ window.ThermalPrinter = (() => {
     lines.push(`TEXT ${codX},392,"3",0,2,2,"${codText}"`);
     lines.push(`TEXT 20,446,"2",0,1,1,"${DASH_LINE}"`);
 
-    // 4. CENTERED BARCODE + PROPORTIONAL CENTERED PARCEL ID (never stretched!)
+    // 4. CENTERED BARCODE + BIG PROPORTIONAL CENTERED PARCEL ID
     const narrow = parcelId.length >= 11 ? 2 : 3;
     const approxBarcodeWidth = (parcelId.length * 11 + 35) * narrow;
     const barcodeX = Math.max(20, Math.round((576 - approxBarcodeWidth) / 2));
-    lines.push(`BARCODE ${barcodeX},466,"128",62,0,0,${narrow},${narrow},"${parcelId}"`);
+    lines.push(`BARCODE ${barcodeX},464,"128",58,0,0,${narrow},${narrow},"${parcelId}"`);
 
-    // Always proportional (1,1) so letters never look squished/stretched
-    const idCharW = 16;
+    // 2,2 scale = bold & proportional (never stretched), fits cleanly up to 16 chars
+    const idScale = parcelId.length <= 16 ? 2 : 1;
+    const idCharW = idScale === 2 ? 32 : 16;
     const idX = Math.max(20, Math.round((576 - parcelId.length * idCharW) / 2));
-    lines.push(`TEXT ${idX},538,"3",0,1,1,"${parcelId}"`);
+    lines.push(`TEXT ${idX},528,"3",0,${idScale},${idScale},"${parcelId}"`);
 
     lines.push(`PRINT ${copies},1`);
 
@@ -251,8 +252,8 @@ window.ThermalPrinter = (() => {
       `TEXT 20,152,"2",0,1,1,"SHIP TO:"\r\n` +
       `TEXT 20,180,"3",0,2,2,"Rahim Ahmed"\r\n` +
       `TEXT 20,234,"3",0,2,2,"0188192070"\r\n` +
-      `BARCODE 113,340,"128",62,0,0,3,3,"HG-TEST-01"\r\n` +
-      `TEXT 208,412,"3",0,1,1,"HG-TEST-01"\r\n` +
+      `BARCODE 113,340,"128",58,0,0,3,3,"HG-TEST-01"\r\n` +
+      `TEXT 128,408,"3",0,2,2,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
     await sendBytes(cmd);
