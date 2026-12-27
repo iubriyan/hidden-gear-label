@@ -34,12 +34,12 @@
           <h2>Order Details</h2>
 
           <!-- SMART AUTO-FILL BOX -->
-          <div style="background:#f9fafb; border:1px dashed #9ca3af; border-radius:8px; padding:10px; margin-bottom:14px;">
-            <label for="smartPaste" style="display:block; font-size:12px; font-weight:700; color:#111827; margin-bottom:6px;">
-              Smart Auto-Fill (Paste &amp; Press Enter)
+          <div style="background:#f8fafc; border:1.5px dashed #94a3b8; border-radius:10px; padding:12px; margin-bottom:16px;">
+            <label for="smartPaste" style="display:block; font-size:12px; font-weight:700; color:#0f172a; margin-bottom:6px;">
+              Smart Auto-Fill (Paste text or type &amp; click Auto Fill)
             </label>
-            <textarea id="smartPaste" rows="4" style="width:100%; padding:8px; border:1px solid #d1d5db; border-radius:6px; font-size:12px;" placeholder="Name: Rahim Ahmed&#10;Mobile: 0188192070&#10;Address: Dhanmondi, Dhaka&#10;Tracking ID: HG-689206&#10;COD: 670&#10;Weight: 0.3"></textarea>
-            <div style="display:flex; gap:8px; margin-top:6px;">
+            <textarea id="smartPaste" rows="4" style="width:100%; padding:10px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:13px;" placeholder="Name: Rahim Ahmed&#10;Mobile: 0188192070&#10;Address: Dhanmondi, Dhaka&#10;Tracking ID: DH271226DL8RLQ&#10;COD: 670&#10;Weight: 0.3"></textarea>
+            <div style="display:flex; gap:8px; margin-top:8px;">
               <button type="button" class="btn btn-secondary btn-sm" id="btnSmartFill">Auto Fill</button>
               <button type="button" class="btn btn-outline btn-sm" id="btnClearPaste">Clear</button>
             </div>
@@ -65,7 +65,7 @@
             <div class="row">
               <div class="field">
                 <label>Parcel ID / Invoice *</label>
-                <input type="text" id="parcelId" required placeholder="e.g. HG-261201" />
+                <input type="text" id="parcelId" required placeholder="e.g. DH271226DL8RLQ" />
               </div>
               <div class="field">
                 <label>Courier</label>
@@ -104,7 +104,7 @@
             </div>
 
             <div class="actions-grid">
-              <button type="button" class="btn btn-primary" id="btnSaveAndPrint">Save & BT Print</button>
+              <button type="button" class="btn btn-primary" id="btnSaveAndPrint">Save &amp; BT Print</button>
               <button type="button" class="btn btn-secondary" id="btnSaveOnly">Save Customer</button>
               <button type="button" class="btn btn-outline" id="btnNewOrder">New Order</button>
             </div>
@@ -119,8 +119,8 @@
               <div class="s-header">
                 <div class="s-brand">Hidden Gear</div>
                 <div class="s-contact">
-                  Hotline: 09658294281<br />
-                  WA: 01626785726
+                  Hotline: 09658-294281<br />
+                  WhatsApp: 01626-785726
                 </div>
               </div>
 
@@ -160,10 +160,10 @@
           </div>
 
           <div class="export-buttons">
-            <button class="btn btn-primary" id="btnBtPrint">Print via Bluetooth (M860)</button>
-            <button class="btn btn-secondary" id="btnSystemPrint">Browser / Normal Print</button>
-            <button class="btn btn-outline" id="btnDownloadImg">Download HD PNG</button>
-            <button class="btn btn-outline" id="btnDownloadPdf">Download PDF (72×72)</button>
+            <button type="button" class="btn btn-primary" id="btnBtPrint">Print via Bluetooth (M860)</button>
+            <button type="button" class="btn btn-secondary" id="btnSystemPrint">Browser / Normal Print</button>
+            <button type="button" class="btn btn-outline" id="btnDownloadImg">Download HD PNG</button>
+            <button type="button" class="btn btn-outline" id="btnDownloadPdf">Download PDF (72×72)</button>
           </div>
         </div>
       </div>
@@ -173,7 +173,7 @@
     <section id="tab-customers" class="tab-content">
       <div class="card">
         <div class="list-header">
-          <h2>Saved Orders & Customers</h2>
+          <h2>Saved Orders &amp; Customers</h2>
           <input type="text" id="searchInput" placeholder="Search by name, phone, or parcel ID..." />
         </div>
         <div class="table-wrap">
@@ -203,9 +203,9 @@
         </p>
 
         <div class="bt-controls">
-          <button class="btn btn-primary" id="btnConnectBt">Connect M860-A905</button>
-          <button class="btn btn-outline" id="btnDisconnectBt">Disconnect</button>
-          <button class="btn btn-secondary" id="btnTestPrint">Test Label Feed</button>
+          <button type="button" class="btn btn-primary" id="btnConnectBt">Connect M860-A905</button>
+          <button type="button" class="btn btn-outline" id="btnDisconnectBt">Disconnect</button>
+          <button type="button" class="btn btn-secondary" id="btnTestPrint">Test Label Feed</button>
         </div>
 
         <div class="row settings-grid">
@@ -246,7 +246,7 @@
           </div>
         </div>
 
-        <button class="btn btn-primary" id="btnSaveSettings">Save Printer Settings</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSettings">Save Printer Settings</button>
         <div id="printerLog" class="log-box">Ready. Click "Connect M860-A905" to pair.</div>
       </div>
     </section>

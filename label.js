@@ -1,4 +1,4 @@
-// label.js - Hidden Gear Label Studio Logic (with Smart Auto-Fill)
+// label.js - Hidden Gear Label Studio Logic (with Fixed Smart Auto-Fill)
 const STORAGE_KEY = 'hg_saved_orders_v1';
 const SETTINGS_KEY = 'hg_printer_settings_v1';
 
@@ -214,11 +214,9 @@ $('btnClearPaste')?.addEventListener('click', () => {
   $('smartPaste').value = '';
 });
 
-$('smartPaste')?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    parseSmartText($('smartPaste').value);
-  }
+// Auto-fill automatically when pasting text; Enter works normally for new lines!
+$('smartPaste')?.addEventListener('paste', () => {
+  setTimeout(() => parseSmartText($('smartPaste').value), 50);
 });
 
 $('btnSaveOnly').addEventListener('click', () => {
