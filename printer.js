@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] Clean, Light, Non-Hanging Layout
+// printer.js - M860 [TSPL] Smooth Dashed Dividers + SHIP TO Layout (Never Jams)
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -87,7 +87,7 @@ window.ThermalPrinter = (() => {
     }
     isBusy = true;
     try {
-      const chunkSize = 80; // smaller chunk for smoother Bluetooth transfer
+      const chunkSize = 80;
       for (let i = 0; i < bytes.length; i += chunkSize) {
         const chunk = bytes.slice(i, i + chunkSize);
         if (characteristic.properties.writeWithoutResponse) {
@@ -139,7 +139,7 @@ window.ThermalPrinter = (() => {
     const copies = settings.copies || 1;
 
     const parcelId = cleanText(order.parcelId || 'HG-000000').toUpperCase();
-    const custName = cleanText(order.name || 'Customer').slice(0, 16);
+    const custName = cleanText(order.name || 'Customer').slice(0, 17);
     const custPhone = cleanText(order.phone || '');
     const payStatus = cleanText(order.paymentStatus || 'COD').toUpperCase();
     const courier = cleanText(order.courier || 'PATHAO').toUpperCase();
@@ -155,7 +155,9 @@ window.ThermalPrinter = (() => {
         : `WEIGHT: ${rawNote.slice(0, 28)}`;
     }
 
-    // Light, clean TSPL (no heavy BOX, no double-strike, plenty of vertical spacing)
+    // Light dashed text divider (zero load on M860 thermal head!)
+    const DASH_LINE = '--------------------------------------------';
+
     const lines = [
       `SIZE ${w} mm, ${h} mm`,
       `GAP ${gap} mm, 0 mm`,
@@ -167,53 +169,53 @@ window.ThermalPrinter = (() => {
 
       // 1. HEADER
       `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"`,
-      `TEXT 408,20,"2",0,1,1,"${prettyDate}"`,
-      `TEXT 408,44,"2",0,1,1,"[${courier}]"`,
-      `TEXT 20,76,"2",0,1,1,"Dhanmondi, Dhaka | Hotline: 09658-294281"`,
-      `TEXT 20,100,"2",0,1,1,"WhatsApp: 01626-785726"`,
-      `BAR 20,128,536,2`,
+      `TEXT 408,18,"2",0,1,1,"${prettyDate}"`,
+      `TEXT 408,42,"2",0,1,1,"[${courier}]"`,
+      `TEXT 20,74,"2",0,1,1,"Dhanmondi, Dhaka | Hotline: 09658-294281"`,
+      `TEXT 20,98,"2",0,1,1,"WhatsApp: 01626-785726"`,
+      `TEXT 20,118,"2",0,1,1,"${DASH_LINE}"`,
 
-      // 2. CUSTOMER INFO (Large, clear, proper spacing)
-      `TEXT 20,140,"2",0,1,1,"TO:"`,
-      `TEXT 64,136,"3",0,2,2,"${custName}"`,
-      `TEXT 20,192,"3",0,2,2,"${custPhone}"`
+      // 2. CUSTOMER INFO (SHIP TO on its own clean line!)
+      `TEXT 20,138,"2",0,1,1,"SHIP TO:"`,
+      `TEXT 20,162,"3",0,2,2,"${custName}"`,
+      `TEXT 20,214,"3",0,2,2,"${custPhone}"`
     ];
 
     // Address lines
-    let y = 248;
+    let y = 266;
     for (const line of addrLines) {
       lines.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
-      y += 24;
+      y += 22;
     }
 
     // 3. COD / PAYMENT SECTION
-    lines.push(`BAR 20,328,536,2`);
+    lines.push(`TEXT 20,330,"2",0,1,1,"${DASH_LINE}"`);
     const payLabel =
       payStatus === 'EXCHANGE'
         ? 'EXCHANGE PARCEL'
         : payStatus === 'PAID'
         ? 'PAYMENT STATUS:'
         : 'CASH ON DELIVERY:';
-    lines.push(`TEXT 20,346,"2",0,1,1,"${payLabel}"`);
+    lines.push(`TEXT 20,352,"2",0,1,1,"${payLabel}"`);
     if (weightLabel) {
-      lines.push(`TEXT 20,376,"2",0,1,1,"${weightLabel}"`);
+      lines.push(`TEXT 20,380,"2",0,1,1,"${weightLabel}"`);
     }
-    const codX = Math.max(290, 550 - codText.length * 32);
-    lines.push(`TEXT ${codX},344,"3",0,2,2,"${codText}"`);
-    lines.push(`BAR 20,408,536,2`);
+    const codX = Math.max(290, 552 - codText.length * 32);
+    lines.push(`TEXT ${codX},350,"3",0,2,2,"${codText}"`);
+    lines.push(`TEXT 20,404,"2",0,1,1,"${DASH_LINE}"`);
 
     // 4. CENTERED BARCODE + PARCEL ID
     const barcodeX = Math.max(30, Math.round(288 - 175));
     lines.push(`BARCODE ${barcodeX},424,"128",80,0,0,3,3,"${parcelId}"`);
     const idX = Math.max(24, Math.round(288 - (parcelId.length * 16) / 2));
-    lines.push(`TEXT ${idX},516,"3",0,1,1,"${parcelId}"`);
+    lines.push(`TEXT ${idX},514,"3",0,1,1,"${parcelId}"`);
 
     lines.push(`PRINT ${copies},1`);
 
     const encoder = new TextEncoder();
     const payload = encoder.encode(lines.join('\r\n') + '\r\n');
 
-    log(`Sending clean TSPL (${payload.length} bytes)...`);
+    log(`Sending smooth TSPL (${payload.length} bytes)...`);
     await sendBytes(payload);
     log('Print sent successfully!');
   }
@@ -225,9 +227,12 @@ window.ThermalPrinter = (() => {
       `GAP ${settings.gap} mm, 0 mm\r\n` +
       `CLS\r\n` +
       `TEXT 20,30,"3",0,2,2,"HIDDEN GEAR"\r\n` +
-      `TEXT 20,100,"3",0,2,2,"0188192070"\r\n` +
-      `BARCODE 113,200,"128",80,0,0,3,3,"HG-TEST-01"\r\n` +
-      `TEXT 208,295,"3",0,1,1,"HG-TEST-01"\r\n` +
+      `TEXT 20,90,"2",0,1,1,"--------------------------------------------"\r\n` +
+      `TEXT 20,120,"2",0,1,1,"SHIP TO:"\r\n` +
+      `TEXT 20,146,"3",0,2,2,"Rahim Ahmed"\r\n` +
+      `TEXT 20,200,"3",0,2,2,"0188192070"\r\n` +
+      `BARCODE 113,290,"128",80,0,0,3,3,"HG-TEST-01"\r\n` +
+      `TEXT 208,380,"3",0,1,1,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
     await sendBytes(cmd);
