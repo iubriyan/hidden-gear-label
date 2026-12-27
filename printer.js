@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] Large Bold Text + Centered Barcode + Clean Boxes
+// printer.js - M860 [TSPL] Clean, Light, Non-Hanging Layout
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -87,7 +87,7 @@ window.ThermalPrinter = (() => {
     }
     isBusy = true;
     try {
-      const chunkSize = 100;
+      const chunkSize = 80; // smaller chunk for smoother Bluetooth transfer
       for (let i = 0; i < bytes.length; i += chunkSize) {
         const chunk = bytes.slice(i, i + chunkSize);
         if (characteristic.properties.writeWithoutResponse) {
@@ -95,7 +95,7 @@ window.ThermalPrinter = (() => {
         } else {
           await characteristic.writeValue(chunk);
         }
-        await new Promise((r) => setTimeout(r, 25));
+        await new Promise((r) => setTimeout(r, 30));
       }
     } finally {
       isBusy = false;
@@ -129,12 +129,6 @@ window.ThermalPrinter = (() => {
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
-  // Helper: Double-strike bold text (uses Font "3" which M860 supports perfectly)
-  function addBoldText(lines, x, y, font, xMul, yMul, text) {
-    lines.push(`TEXT ${x},${y},"${font}",0,${xMul},${yMul},"${text}"`);
-    lines.push(`TEXT ${x + 1},${y},"${font}",0,${xMul},${yMul},"${text}"`);
-  }
-
   async function printOrderNative(order, settings) {
     const w = settings.width || 72;
     const h = settings.height || 72;
@@ -145,7 +139,7 @@ window.ThermalPrinter = (() => {
     const copies = settings.copies || 1;
 
     const parcelId = cleanText(order.parcelId || 'HG-000000').toUpperCase();
-    const custName = cleanText(order.name || 'Customer').slice(0, 16); // fits cleanly at 2,2 scale
+    const custName = cleanText(order.name || 'Customer').slice(0, 16);
     const custPhone = cleanText(order.phone || '');
     const payStatus = cleanText(order.paymentStatus || 'COD').toUpperCase();
     const courier = cleanText(order.courier || 'PATHAO').toUpperCase();
@@ -153,7 +147,6 @@ window.ThermalPrinter = (() => {
     const codText = payStatus === 'PAID' ? 'PAID' : `Tk ${cleanText(order.cod || '0')}`;
     const addrLines = wrapText(order.address || '', 38).slice(0, 3);
 
-    // Format weight/note cleanly
     const rawNote = cleanText(order.note || '');
     let weightLabel = '';
     if (rawNote) {
@@ -162,7 +155,7 @@ window.ThermalPrinter = (() => {
         : `WEIGHT: ${rawNote.slice(0, 28)}`;
     }
 
-    // Label canvas is 72mm x 72mm => 576 x 576 dots (center X = 288)
+    // Light, clean TSPL (no heavy BOX, no double-strike, plenty of vertical spacing)
     const lines = [
       `SIZE ${w} mm, ${h} mm`,
       `GAP ${gap} mm, 0 mm`,
@@ -172,64 +165,55 @@ window.ThermalPrinter = (() => {
       `REFERENCE 0,0`,
       `CLS`,
 
-      // Outer TSPL frame
-      `BOX 12,10,564,566,3`,
+      // 1. HEADER
+      `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"`,
+      `TEXT 408,20,"2",0,1,1,"${prettyDate}"`,
+      `TEXT 408,44,"2",0,1,1,"[${courier}]"`,
+      `TEXT 20,76,"2",0,1,1,"Dhanmondi, Dhaka | Hotline: 09658-294281"`,
+      `TEXT 20,100,"2",0,1,1,"WhatsApp: 01626-785726"`,
+      `BAR 20,128,536,2`,
 
-      // 1. HEADER: Brand Name (Large Bold) + Date & Courier
-      `TEXT 405,22,"2",0,1,1,"${prettyDate}"`,
-      `TEXT 405,46,"2",0,1,1,"[${courier}]"`
+      // 2. CUSTOMER INFO (Large, clear, proper spacing)
+      `TEXT 20,140,"2",0,1,1,"TO:"`,
+      `TEXT 64,136,"3",0,2,2,"${custName}"`,
+      `TEXT 20,192,"3",0,2,2,"${custPhone}"`
     ];
-    addBoldText(lines, 24, 18, "3", 2, 2, "HIDDEN GEAR");
-
-    lines.push(`TEXT 24,74,"2",0,1,1,"Dhanmondi, Dhaka | Hotline: 09658-294281"`);
-    lines.push(`TEXT 24,96,"2",0,1,1,"WhatsApp: 01626-785726"`);
-    lines.push(`BAR 12,120,552,3`);
-
-    // 2. CUSTOMER INFO: Large Bold Name & Phone (2,2 scale like HIDDEN GEAR)
-    lines.push(`TEXT 24,128,"1",0,1,1,"SHIP TO:"`);
-    addBoldText(lines, 24, 146, "3", 2, 2, custName);
-    addBoldText(lines, 24, 200, "3", 2, 2, custPhone);
 
     // Address lines
-    let y = 254;
+    let y = 248;
     for (const line of addrLines) {
-      lines.push(`TEXT 24,${y},"2",0,1,1,"${line}"`);
+      lines.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
       y += 24;
     }
 
-    // 3. COD / PAYMENT HIGHLIGHT SECTION
-    lines.push(`BAR 12,332,552,3`);
+    // 3. COD / PAYMENT SECTION
+    lines.push(`BAR 20,328,536,2`);
     const payLabel =
       payStatus === 'EXCHANGE'
         ? 'EXCHANGE PARCEL'
         : payStatus === 'PAID'
         ? 'PAYMENT STATUS:'
         : 'CASH ON DELIVERY:';
-    lines.push(`TEXT 24,344,"2",0,1,1,"${payLabel}"`);
+    lines.push(`TEXT 20,346,"2",0,1,1,"${payLabel}"`);
     if (weightLabel) {
-      lines.push(`TEXT 24,376,"2",0,1,1,"${weightLabel}"`);
+      lines.push(`TEXT 20,376,"2",0,1,1,"${weightLabel}"`);
     }
-    // Big bold COD Amount on the right side
     const codX = Math.max(290, 550 - codText.length * 32);
-    addBoldText(lines, codX, 344, "3", 2, 2, codText);
+    lines.push(`TEXT ${codX},344,"3",0,2,2,"${codText}"`);
+    lines.push(`BAR 20,408,536,2`);
 
-    lines.push(`BAR 12,410,552,3`);
-
-    // 4. CENTERED BARCODE + CENTERED BOLD PARCEL ID
-    // Center X = 288. For typical 9-12 char CODE128 with narrow=3, width ~340-400 dots
+    // 4. CENTERED BARCODE + PARCEL ID
     const barcodeX = Math.max(30, Math.round(288 - 175));
-    lines.push(`BARCODE ${barcodeX},424,"128",82,0,0,3,3,"${parcelId}"`);
-
-    // Font "3" at 1,1 is ~16 dots wide per char => exact horizontal centering
+    lines.push(`BARCODE ${barcodeX},424,"128",80,0,0,3,3,"${parcelId}"`);
     const idX = Math.max(24, Math.round(288 - (parcelId.length * 16) / 2));
-    addBoldText(lines, idX, 518, "3", 1, 1, parcelId);
+    lines.push(`TEXT ${idX},516,"3",0,1,1,"${parcelId}"`);
 
     lines.push(`PRINT ${copies},1`);
 
     const encoder = new TextEncoder();
     const payload = encoder.encode(lines.join('\r\n') + '\r\n');
 
-    log(`Sending bold TSPL (${payload.length} bytes)...`);
+    log(`Sending clean TSPL (${payload.length} bytes)...`);
     await sendBytes(payload);
     log('Print sent successfully!');
   }
@@ -240,10 +224,9 @@ window.ThermalPrinter = (() => {
       `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
       `GAP ${settings.gap} mm, 0 mm\r\n` +
       `CLS\r\n` +
-      `BOX 12,10,564,566,3\r\n` +
-      `TEXT 24,30,"3",0,2,2,"HIDDEN GEAR"\r\n` +
-      `TEXT 24,100,"3",0,2,2,"0188192070"\r\n` +
-      `BARCODE 113,200,"128",82,0,0,3,3,"HG-TEST-01"\r\n` +
+      `TEXT 20,30,"3",0,2,2,"HIDDEN GEAR"\r\n` +
+      `TEXT 20,100,"3",0,2,2,"0188192070"\r\n` +
+      `BARCODE 113,200,"128",80,0,0,3,3,"HG-TEST-01"\r\n` +
       `TEXT 208,295,"3",0,1,1,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
