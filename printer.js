@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] Fixed Weight Position, Call/WhatsApp + Mini Icons, True Centered Parcel ID
+// printer.js - M860 [TSPL] No Icons + Exact 28-dot Centered Parcel ID + Auto-Reconnect
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -10,21 +10,6 @@ window.ThermalPrinter = (() => {
     'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
     '0000ff00-0000-1000-8000-00805f9b34fb'
   ];
-
-  // Tiny 16x16 monochrome icons (32 bytes each — TSPL BITMAP: 0=black, 1=white)
-  const ICON_PHONE = new Uint8Array([
-    0xFF, 0xFF, 0xE3, 0xFF, 0xC1, 0xFF, 0xC1, 0xFF,
-    0xE1, 0xFF, 0xE3, 0xFF, 0xF1, 0xFF, 0xF8, 0xFF,
-    0xFC, 0x7F, 0xFE, 0x1F, 0xFF, 0x07, 0xFE, 0x03,
-    0xFC, 0x03, 0xF8, 0x07, 0xFC, 0x1F, 0xFF, 0xFF
-  ]);
-
-  const ICON_CHAT = new Uint8Array([
-    0xFF, 0xFF, 0xF0, 0x0F, 0xE0, 0x07, 0xC7, 0xE3,
-    0xCF, 0xF3, 0x9B, 0xD9, 0x9B, 0xD9, 0x9F, 0xF9,
-    0x98, 0x19, 0x9C, 0x39, 0xCE, 0x73, 0xC7, 0xE3,
-    0xC0, 0x07, 0xE0, 0x7F, 0xC0, 0xFF, 0xFF, 0xFF
-  ]);
 
   function log(msg) {
     const el = document.getElementById('printerLog');
@@ -149,17 +134,6 @@ window.ThermalPrinter = (() => {
     }
   }
 
-  function concatBytes(parts) {
-    const total = parts.reduce((sum, p) => sum + p.length, 0);
-    const out = new Uint8Array(total);
-    let offset = 0;
-    for (const p of parts) {
-      out.set(p, offset);
-      offset += p.length;
-    }
-    return out;
-  }
-
   function cleanText(str) {
     return String(str || '').replace(/"/g, "'").replace(/[\r\n]+/g, ' ').trim();
   }
@@ -224,9 +198,8 @@ window.ThermalPrinter = (() => {
     }
 
     const DASH_LINE = '--------------------------------------------';
-    const encoder = new TextEncoder();
 
-    const beforeIcons = [
+    const lines = [
       `SIZE ${w} mm, ${h} mm`,
       `GAP ${gap} mm, 0 mm`,
       `SPEED ${speed}`,
@@ -235,28 +208,24 @@ window.ThermalPrinter = (() => {
       `REFERENCE 0,0`,
       `CLS`,
 
-      // 1. HEADER: Brand + Real Date & Live Time on the right
+      // 1. HEADER (clean, no icons)
       `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"`,
       `TEXT 410,18,"2",0,1,1,"${prettyDate}"`,
       `TEXT 410,44,"2",0,1,1,"${liveTime}"`,
-      `TEXT 20,78,"2",0,1,1,"Dhanmondi, Dhaka"`
-    ];
-
-    // Contact line with Call: and WhatsApp: right after tiny icons
-    const afterIcons = [
-      `TEXT 40,104,"2",0,1,1,"Call: 09658-294281"`,
-      `TEXT 290,104,"2",0,1,1,"WhatsApp: 01626-785726"`,
+      `TEXT 20,78,"2",0,1,1,"Dhanmondi, Dhaka"`,
+      `TEXT 20,104,"2",0,1,1,"Call: 09658-294281  |  WhatsApp: 01626-785726"`,
       `TEXT 20,126,"2",0,1,1,"${DASH_LINE}"`,
 
-      // 2. CUSTOMER INFO + WEIGHT moved to the top-right (your red circle!)
+      // 2. CUSTOMER INFO + WEIGHT on the top-right
       `TEXT 20,152,"2",0,1,1,"SHIP TO:"`
     ];
+
     if (weightLabel) {
       const wtX = Math.max(300, 556 - weightLabel.length * 12);
-      afterIcons.push(`TEXT ${wtX},152,"2",0,1,1,"${weightLabel}"`);
+      lines.push(`TEXT ${wtX},152,"2",0,1,1,"${weightLabel}"`);
     }
 
-    afterIcons.push(
+    lines.push(
       `TEXT 20,180,"3",0,2,2,"${custName}"`,
       `TEXT 20,234,"3",0,2,2,"${custPhone}"`
     );
@@ -264,48 +233,42 @@ window.ThermalPrinter = (() => {
     // Address lines
     let y = 290;
     for (const line of addrLines) {
-      afterIcons.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
+      lines.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
       y += 26;
     }
 
-    // 3. COD / PAYMENT SECTION (clean — no weight overlapping Tk 600!)
-    afterIcons.push(`TEXT 20,370,"2",0,1,1,"${DASH_LINE}"`);
+    // 3. COD / PAYMENT SECTION
+    lines.push(`TEXT 20,370,"2",0,1,1,"${DASH_LINE}"`);
     const payLabel =
       payStatus === 'EXCHANGE'
         ? 'EXCHANGE PARCEL'
         : payStatus === 'PAID'
         ? 'PAYMENT STATUS:'
         : 'CASH ON DELIVERY:';
-    afterIcons.push(`TEXT 20,394,"2",0,1,1,"${payLabel}"`);
-    afterIcons.push(`TEXT 20,420,"2",0,1,1,"COURIER: ${courier}"`);
+    lines.push(`TEXT 20,394,"2",0,1,1,"${payLabel}"`);
+    lines.push(`TEXT 20,420,"2",0,1,1,"COURIER: ${courier}"`);
 
     const codX = Math.max(300, 554 - codText.length * 28);
-    afterIcons.push(`TEXT ${codX},392,"3",0,2,2,"${codText}"`);
-    afterIcons.push(`TEXT 20,446,"2",0,1,1,"${DASH_LINE}"`);
+    lines.push(`TEXT ${codX},392,"3",0,2,2,"${codText}"`);
+    lines.push(`TEXT 20,446,"2",0,1,1,"${DASH_LINE}"`);
 
-    // 4. CENTERED BARCODE + TRUE CENTERED BIG PARCEL ID
+    // 4. CENTERED BARCODE + EXACT CENTERED PARCEL ID (28 dots/char at 2x2!)
     const narrow = parcelId.length >= 11 ? 2 : 3;
     const approxBarcodeWidth = (parcelId.length * 11 + 35) * narrow;
     const barcodeX = Math.max(20, Math.round((576 - approxBarcodeWidth) / 2));
-    afterIcons.push(`BARCODE ${barcodeX},464,"128",58,0,0,${narrow},${narrow},"${parcelId}"`);
+    lines.push(`BARCODE ${barcodeX},464,"128",58,0,0,${narrow},${narrow},"${parcelId}"`);
 
-    // M860 Font "3" at 2,2 is ~24 dots wide per char (previously 32 shifted it left!)
     const idScale = parcelId.length <= 18 ? 2 : 1;
-    const idCharW = idScale === 2 ? 24 : 12;
+    const idCharW = idScale === 2 ? 28 : 14;
     const idX = Math.max(16, Math.round((576 - parcelId.length * idCharW) / 2));
-    afterIcons.push(`TEXT ${idX},528,"3",0,${idScale},${idScale},"${parcelId}"`);
+    lines.push(`TEXT ${idX},528,"3",0,${idScale},${idScale},"${parcelId}"`);
 
-    afterIcons.push(`PRINT ${copies},1`);
+    lines.push(`PRINT ${copies},1`);
 
-    const payload = concatBytes([
-      encoder.encode(beforeIcons.join('\r\n') + '\r\nBITMAP 20,104,2,16,0,'),
-      ICON_PHONE,
-      encoder.encode('\r\nBITMAP 270,104,2,16,0,'),
-      ICON_CHAT,
-      encoder.encode('\r\n' + afterIcons.join('\r\n') + '\r\n')
-    ]);
+    const encoder = new TextEncoder();
+    const payload = encoder.encode(lines.join('\r\n') + '\r\n');
 
-    log(`Sending TSPL (${payload.length} bytes)...`);
+    log(`Sending clean TSPL (${payload.length} bytes)...`);
     await sendBytes(payload);
     log('Print sent successfully!');
   }
@@ -313,33 +276,24 @@ window.ThermalPrinter = (() => {
   async function printTest(settings) {
     const encoder = new TextEncoder();
     const liveTime = formatTimeNow();
-    const cmd = concatBytes([
-      encoder.encode(
-        `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
-        `GAP ${settings.gap} mm, 0 mm\r\n` +
-        `CLS\r\n` +
-        `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"\r\n` +
-        `TEXT 410,18,"2",0,1,1,"28 Dec 2026"\r\n` +
-        `TEXT 410,44,"2",0,1,1,"${liveTime}"\r\n` +
-        `TEXT 20,78,"2",0,1,1,"Dhanmondi, Dhaka"\r\n` +
-        `BITMAP 20,104,2,16,0,`
-      ),
-      ICON_PHONE,
-      encoder.encode(`\r\nBITMAP 270,104,2,16,0,`),
-      ICON_CHAT,
-      encoder.encode(
-        `\r\nTEXT 40,104,"2",0,1,1,"Call: 09658-294281"\r\n` +
-        `TEXT 290,104,"2",0,1,1,"WhatsApp: 01626-785726"\r\n` +
-        `TEXT 20,126,"2",0,1,1,"--------------------------------------------"\r\n` +
-        `TEXT 20,152,"2",0,1,1,"SHIP TO:"\r\n` +
-        `TEXT 390,152,"2",0,1,1,"WEIGHT: 0.3 kg"\r\n` +
-        `TEXT 20,180,"3",0,2,2,"Rahim Ahmed"\r\n` +
-        `TEXT 20,234,"3",0,2,2,"0188192070"\r\n` +
-        `BARCODE 113,340,"128",58,0,0,3,3,"HG-TEST-01"\r\n` +
-        `TEXT 168,408,"3",0,2,2,"HG-TEST-01"\r\n` +
-        `PRINT 1,1\r\n`
-      )
-    ]);
+    const cmd = encoder.encode(
+      `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
+      `GAP ${settings.gap} mm, 0 mm\r\n` +
+      `CLS\r\n` +
+      `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"\r\n` +
+      `TEXT 410,18,"2",0,1,1,"28 Dec 2026"\r\n` +
+      `TEXT 410,44,"2",0,1,1,"${liveTime}"\r\n` +
+      `TEXT 20,78,"2",0,1,1,"Dhanmondi, Dhaka"\r\n` +
+      `TEXT 20,104,"2",0,1,1,"Call: 09658-294281  |  WhatsApp: 01626-785726"\r\n` +
+      `TEXT 20,126,"2",0,1,1,"--------------------------------------------"\r\n` +
+      `TEXT 20,152,"2",0,1,1,"SHIP TO:"\r\n` +
+      `TEXT 390,152,"2",0,1,1,"WEIGHT: 0.3 kg"\r\n` +
+      `TEXT 20,180,"3",0,2,2,"Rahim Ahmed"\r\n` +
+      `TEXT 20,234,"3",0,2,2,"0188192070"\r\n` +
+      `BARCODE 113,340,"128",58,0,0,3,3,"HG-TEST-01"\r\n` +
+      `TEXT 148,408,"3",0,2,2,"HG-TEST-01"\r\n` +
+      `PRINT 1,1\r\n`
+    );
     await sendBytes(cmd);
     log('Test print sent.');
   }
