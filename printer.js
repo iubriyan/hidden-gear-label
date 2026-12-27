@@ -1,4 +1,4 @@
-// printer.js - M860 [TSPL] Dynamic Centered Barcode + Clean Header
+// printer.js - M860 [TSPL] Clean Proportional Layout + Real-Time + Centered Barcode
 window.ThermalPrinter = (() => {
   let device = null;
   let characteristic = null;
@@ -129,6 +129,15 @@ window.ThermalPrinter = (() => {
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
+  function formatTimeNow() {
+    return new Date().toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    });
+  }
+
   async function printOrderNative(order, settings) {
     const w = settings.width || 72;
     const h = settings.height || 72;
@@ -144,6 +153,7 @@ window.ThermalPrinter = (() => {
     const payStatus = cleanText(order.paymentStatus || 'COD').toUpperCase();
     const courier = cleanText(order.courier || 'PATHAO').toUpperCase();
     const prettyDate = formatDatePretty(order.date);
+    const liveTime = formatTimeNow();
     const codText = payStatus === 'PAID' ? 'PAID' : `Tk ${cleanText(order.cod || '0')}`;
     const addrLines = wrapText(order.address || '', 38).slice(0, 3);
 
@@ -152,7 +162,7 @@ window.ThermalPrinter = (() => {
     if (rawNote) {
       weightLabel = /^[0-9.]+$/.test(rawNote)
         ? `WEIGHT: ${rawNote} kg`
-        : `WEIGHT: ${rawNote.slice(0, 28)}`;
+        : `WEIGHT: ${rawNote.slice(0, 20)}`;
     }
 
     const DASH_LINE = '--------------------------------------------';
@@ -166,29 +176,31 @@ window.ThermalPrinter = (() => {
       `REFERENCE 0,0`,
       `CLS`,
 
-      // 1. CLEAN HEADER (Uncluttered, Courier aligned neatly on the right)
+      // 1. HEADER: Brand + Real Date & Live Time on the right
       `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"`,
       `TEXT 410,18,"2",0,1,1,"${prettyDate}"`,
-      `TEXT ${554 - courier.length * 12},46,"2",0,1,1,"${courier}"`,
-      `TEXT 20,76,"2",0,1,1,"Hotline: 09658-294281"`,
-      `TEXT 20,100,"2",0,1,1,"WhatsApp: 01626-785726"`,
-      `TEXT 20,122,"2",0,1,1,"${DASH_LINE}"`,
+      `TEXT 410,44,"2",0,1,1,"${liveTime}"`,
 
-      // 2. CUSTOMER INFO (Balanced gap below SHIP TO)
-      `TEXT 20,148,"2",0,1,1,"SHIP TO:"`,
-      `TEXT 20,178,"3",0,2,2,"${custName}"`,
-      `TEXT 20,232,"3",0,2,2,"${custPhone}"`
+      // Clean, spaced shop address & contact info
+      `TEXT 20,78,"2",0,1,1,"Dhanmondi, Dhaka"`,
+      `TEXT 20,104,"2",0,1,1,"Hotline: 09658-294281  |  WA: 01626-785726"`,
+      `TEXT 20,126,"2",0,1,1,"${DASH_LINE}"`,
+
+      // 2. CUSTOMER INFO
+      `TEXT 20,152,"2",0,1,1,"SHIP TO:"`,
+      `TEXT 20,180,"3",0,2,2,"${custName}"`,
+      `TEXT 20,234,"3",0,2,2,"${custPhone}"`
     ];
 
-    // Address lines with comfortable 26-dot line height
-    let y = 288;
+    // Address lines
+    let y = 290;
     for (const line of addrLines) {
       lines.push(`TEXT 20,${y},"2",0,1,1,"${line}"`);
       y += 26;
     }
 
-    // 3. COD / PAYMENT SECTION
-    lines.push(`TEXT 20,368,"2",0,1,1,"${DASH_LINE}"`);
+    // 3. COD / PAYMENT SECTION (Courier name directly under CASH ON DELIVERY)
+    lines.push(`TEXT 20,370,"2",0,1,1,"${DASH_LINE}"`);
     const payLabel =
       payStatus === 'EXCHANGE'
         ? 'EXCHANGE PARCEL'
@@ -196,49 +208,51 @@ window.ThermalPrinter = (() => {
         ? 'PAYMENT STATUS:'
         : 'CASH ON DELIVERY:';
     lines.push(`TEXT 20,394,"2",0,1,1,"${payLabel}"`);
-    if (weightLabel) {
-      lines.push(`TEXT 20,420,"2",0,1,1,"${weightLabel}"`);
-    }
+    lines.push(`TEXT 20,420,"2",0,1,1,"COURIER: ${courier}${weightLabel ? '  |  ' + weightLabel : ''}"`);
+
     const codX = Math.max(290, 552 - codText.length * 32);
     lines.push(`TEXT ${codX},392,"3",0,2,2,"${codText}"`);
-    lines.push(`TEXT 20,444,"2",0,1,1,"${DASH_LINE}"`);
+    lines.push(`TEXT 20,446,"2",0,1,1,"${DASH_LINE}"`);
 
-    // 4. DYNAMIC CENTERED BARCODE + CENTERED PARCEL ID
-    // Use narrow=2 for long IDs (11+ chars) like Pathao, narrow=3 for short IDs
+    // 4. CENTERED BARCODE + PROPORTIONAL CENTERED PARCEL ID (never stretched!)
     const narrow = parcelId.length >= 11 ? 2 : 3;
     const approxBarcodeWidth = (parcelId.length * 11 + 35) * narrow;
     const barcodeX = Math.max(20, Math.round((576 - approxBarcodeWidth) / 2));
-    lines.push(`BARCODE ${barcodeX},464,"128",62,0,0,${narrow},${narrow},"${parcelId}"`);
+    lines.push(`BARCODE ${barcodeX},466,"128",62,0,0,${narrow},${narrow},"${parcelId}"`);
 
-    // Parcel ID centered directly below barcode
-    const idScaleX = parcelId.length <= 12 ? 2 : 1;
-    const idCharW = idScaleX === 2 ? 32 : 16;
+    // Always proportional (1,1) so letters never look squished/stretched
+    const idCharW = 16;
     const idX = Math.max(20, Math.round((576 - parcelId.length * idCharW) / 2));
-    lines.push(`TEXT ${idX},532,"3",0,${idScaleX},2,"${parcelId}"`);
+    lines.push(`TEXT ${idX},538,"3",0,1,1,"${parcelId}"`);
 
     lines.push(`PRINT ${copies},1`);
 
     const encoder = new TextEncoder();
     const payload = encoder.encode(lines.join('\r\n') + '\r\n');
 
-    log(`Sending centered TSPL (${payload.length} bytes)...`);
+    log(`Sending polished TSPL (${payload.length} bytes)...`);
     await sendBytes(payload);
     log('Print sent successfully!');
   }
 
   async function printTest(settings) {
     const encoder = new TextEncoder();
+    const liveTime = formatTimeNow();
     const cmd = encoder.encode(
       `SIZE ${settings.width} mm, ${settings.height} mm\r\n` +
       `GAP ${settings.gap} mm, 0 mm\r\n` +
       `CLS\r\n` +
-      `TEXT 20,30,"3",0,2,2,"HIDDEN GEAR"\r\n` +
-      `TEXT 20,90,"2",0,1,1,"--------------------------------------------"\r\n` +
-      `TEXT 20,120,"2",0,1,1,"SHIP TO:"\r\n` +
-      `TEXT 20,150,"3",0,2,2,"Rahim Ahmed"\r\n` +
-      `TEXT 20,204,"3",0,2,2,"0188192070"\r\n` +
-      `BARCODE 113,290,"128",62,0,0,3,3,"HG-TEST-01"\r\n` +
-      `TEXT 128,360,"3",0,2,2,"HG-TEST-01"\r\n` +
+      `TEXT 20,16,"3",0,2,2,"HIDDEN GEAR"\r\n` +
+      `TEXT 410,18,"2",0,1,1,"27 Dec 2026"\r\n` +
+      `TEXT 410,44,"2",0,1,1,"${liveTime}"\r\n` +
+      `TEXT 20,78,"2",0,1,1,"Dhanmondi, Dhaka"\r\n` +
+      `TEXT 20,104,"2",0,1,1,"Hotline: 09658-294281  |  WA: 01626-785726"\r\n` +
+      `TEXT 20,126,"2",0,1,1,"--------------------------------------------"\r\n` +
+      `TEXT 20,152,"2",0,1,1,"SHIP TO:"\r\n` +
+      `TEXT 20,180,"3",0,2,2,"Rahim Ahmed"\r\n` +
+      `TEXT 20,234,"3",0,2,2,"0188192070"\r\n` +
+      `BARCODE 113,340,"128",62,0,0,3,3,"HG-TEST-01"\r\n` +
+      `TEXT 208,412,"3",0,1,1,"HG-TEST-01"\r\n` +
       `PRINT 1,1\r\n`
     );
     await sendBytes(cmd);
